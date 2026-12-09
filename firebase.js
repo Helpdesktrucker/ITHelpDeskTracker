@@ -11,7 +11,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 const firebaseConfig = {
-    apiKey: "AIzaSyBBi3LDoKc7TGs1gOHPvjIPQwsNtJ0zP4s",
+    apiKey: "AIzaSyBBi3Ld0Kc7TGs1gOHPvjIPQwsNtJ0zP4s",
     authDomain: "it-help-desk-tracker.firebaseapp.com",
     projectId: "it-help-desk-tracker",
     storageBucket: "it-help-desk-tracker.firebasestorage.app",
