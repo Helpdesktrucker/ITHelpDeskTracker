@@ -1,1 +1,123 @@
 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IT Help Desk Ticket Tracker</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <header class="header">
+        <div class="logo">IT Help Desk</div>
+        <p>Ticket Tracking System</p>
+    </header>
+
+    <main class="container">
+
+        <section class="welcome">
+            <h1>IT Help Desk Dashboard</h1>
+            <p>Manage and monitor technical support requests.</p>
+        </section>
+
+        <!-- Dashboard Statistics -->
+        <section class="dashboard">
+            <div class="stat-card">
+                <h3>Total Tickets</h3>
+                <p id="totalTickets">0</p>
+            </div>
+
+            <div class="stat-card">
+                <h3>Open</h3>
+                <p id="openTickets">0</p>
+            </div>
+
+            <div class="stat-card">
+                <h3>In Progress</h3>
+                <p id="progressTickets">0</p>
+            </div>
+
+            <div class="stat-card">
+                <h3>Resolved</h3>
+                <p id="resolvedTickets">0</p>
+            </div>
+        </section>
+
+        <!-- Add Ticket Form -->
+        <section class="panel">
+            <h2>Create New Ticket</h2>
+
+            <form id="ticketForm">
+
+                <label for="studentName">Student / User Name</label>
+                <input
+                    type="text"
+                    id="studentName"
+                    placeholder="Enter your name"
+                    required
+                >
+
+                <label for="problem">Problem Description</label>
+                <textarea
+                    id="problem"
+                    placeholder="Describe your technical problem"
+                    required
+                ></textarea>
+
+                <label for="priority">Priority</label>
+                <select id="priority" required>
+                    <option value="Low">Low</option>
+                    <option value="Medium" selected>Medium</option>
+                    <option value="High">High</option>
+                    <option value="Critical">Critical</option>
+                </select>
+
+                <button type="submit">+ Add Ticket</button>
+
+            </form>
+        </section>
+
+        <!-- Ticket List -->
+        <section class="panel">
+            <div class="ticket-heading">
+                <h2>Support Tickets</h2>
+
+                <input
+                    type="search"
+                    id="searchInput"
+                    placeholder="Search tickets..."
+                >
+            </div>
+
+            <div class="filters">
+                <select id="statusFilter">
+                    <option value="All">All Status</option>
+                    <option value="Open">Open</option>
+                    <option value="In Progress">In Progress</option>
+                    <option value="Resolved">Resolved</option>
+                </select>
+
+                <select id="priorityFilter">
+                    <option value="All">All Priorities</option>
+                    <option value="Low">Low</option>
+                    <option value="Medium">Medium</option>
+                    <option value="High">High</option>
+                    <option value="Critical">Critical</option>
+                </select>
+            </div>
+
+            <div id="ticketList">
+                <p class="empty-message">No tickets yet.</p>
+            </div>
+        </section>
+
+    </main>
+
+    <footer>
+        <p>IT Help Desk Ticket Tracker &copy; 2026</p>
+    </footer>
+
+    <script src="app.js"></script>
+</body>
+</html>
