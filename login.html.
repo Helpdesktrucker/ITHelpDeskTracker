@@ -33,7 +33,7 @@
                 >
 
                 <button type="submit" id="loginButton">Log In</button>
-                <button type="button" id="registerButton">
+                <button type="submit" id="registerButton">
                     Create Account
                 </button>
             </form>
