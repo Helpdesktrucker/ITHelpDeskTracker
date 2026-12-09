@@ -1,5 +1,24 @@
 
-// Get HTML elements
+import { auth, db } from "./firebase.js";
+
+import {
+    onAuthStateChanged,
+    signOut
+} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+
+import {
+    collection,
+    addDoc,
+    deleteDoc,
+    doc,
+    updateDoc,
+    onSnapshot,
+    query,
+    orderBy,
+    serverTimestamp
+} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+// HTML elements
 const ticketForm = document.getElementById("ticketForm");
 const ticketList = document.getElementById("ticketList");
 
@@ -12,16 +31,71 @@ const searchInput = document.getElementById("searchInput");
 const statusFilter = document.getElementById("statusFilter");
 const priorityFilter = document.getElementById("priorityFilter");
 
-// Load saved tickets from browser storage
-let tickets = JSON.parse(localStorage.getItem("helpDeskTickets")) || [];
+const logoutButton = document.getElementById("logoutButton");
 
-// Save tickets
-function saveTickets() {
-    localStorage.setItem("helpDeskTickets", JSON.stringify(tickets));
+let tickets = [];
+let unsubscribeTickets = null;
+
+// Require login before showing the tracker
+document.body.style.display = "none";
+
+onAuthStateChanged(auth, (user) => {
+    if (!user) {
+        window.location.replace("login.html");
+        return;
+    }
+
+    document.body.style.display = "";
+
+    // Listen for shared online tickets
+    if (!unsubscribeTickets) {
+        loadTickets();
+    }
+});
+
+// Logout
+logoutButton.addEventListener("click", async () => {
+    try {
+        if (unsubscribeTickets) {
+            unsubscribeTickets();
+            unsubscribeTickets = null;
+        }
+
+        await signOut(auth);
+        window.location.replace("login.html");
+    } catch (error) {
+        alert("Logout failed: " + error.message);
+    }
+});
+
+// Load tickets from Firestore
+function loadTickets() {
+    const ticketsQuery = query(
+        collection(db, "tickets"),
+        orderBy("createdAt", "desc")
+    );
+
+    unsubscribeTickets = onSnapshot(
+        ticketsQuery,
+        (snapshot) => {
+            tickets = snapshot.docs.map(document => ({
+                id: document.id,
+                ...document.data()
+            }));
+
+            displayTickets();
+            updateDashboard();
+        },
+        (error) => {
+            console.error("Firestore error:", error);
+            ticketList.textContent =
+                "Unable to load tickets: " + error.message;
+        }
+    );
 }
 
-// Add new ticket
-ticketForm.addEventListener("submit", function(event) {
+// Add ticket
+ticketForm.addEventListener("submit", async (event) => {
     event.preventDefault();
 
     const name = document.getElementById("studentName").value.trim();
@@ -33,20 +107,29 @@ ticketForm.addEventListener("submit", function(event) {
         return;
     }
 
-    const ticket = {
-        id: Date.now(),
-        name: name,
-        problem: problem,
-        priority: priority,
-        status: "Open",
-        date: new Date().toLocaleString()
-    };
+    const submitButton = ticketForm.querySelector(
+        'button[type="submit"]'
+    );
 
-    tickets.unshift(ticket);
+    submitButton.disabled = true;
 
-    saveTickets();
-    displayTickets();
-    ticketForm.reset();
+    try {
+        await addDoc(collection(db, "tickets"), {
+            name,
+            problem,
+            priority,
+            status: "Open",
+            createdAt: serverTimestamp(),
+            userId: auth.currentUser.uid
+        });
+
+        ticketForm.reset();
+
+    } catch (error) {
+        alert("Unable to save ticket: " + error.message);
+    } finally {
+        submitButton.disabled = false;
+    }
 });
 
 // Display tickets
@@ -74,8 +157,11 @@ function displayTickets() {
     });
 
     if (filteredTickets.length === 0) {
-        ticketList.innerHTML =
-            '<p class="empty-message">No tickets found.</p>';
+        const empty = document.createElement("p");
+        empty.className = "empty-message";
+        empty.textContent = "No tickets found.";
+        ticketList.appendChild(empty);
+        return;
     }
 
     filteredTickets.forEach(ticket => {
@@ -83,7 +169,7 @@ function displayTickets() {
         card.className = "ticket-card";
 
         const heading = document.createElement("h3");
-        heading.textContent = "Ticket #" + ticket.id;
+        heading.textContent = "Ticket #" + ticket.id.slice(0, 8);
 
         const name = document.createElement("p");
         name.textContent = "User: " + ticket.name;
@@ -95,7 +181,13 @@ function displayTickets() {
         priority.textContent = "Priority: " + ticket.priority;
 
         const date = document.createElement("p");
-        date.textContent = "Date: " + ticket.date;
+
+        if (ticket.createdAt) {
+            date.textContent =
+                "Date: " + ticket.createdAt.toDate().toLocaleString();
+        } else {
+            date.textContent = "Date: Saving...";
+        }
 
         const statusLabel = document.createElement("label");
         statusLabel.textContent = "Ticket Status";
@@ -111,56 +203,61 @@ function displayTickets() {
 
         statusSelect.value = ticket.status;
 
-        statusSelect.addEventListener("change", function() {
-            ticket.status = statusSelect.value;
-            saveTickets();
-            displayTickets();
+        statusSelect.addEventListener("change", async () => {
+            try {
+                await updateDoc(doc(db, "tickets", ticket.id), {
+                    status: statusSelect.value
+                });
+            } catch (error) {
+                alert("Unable to update ticket: " + error.message);
+            }
         });
 
         const deleteButton = document.createElement("button");
         deleteButton.textContent = "Delete";
 
-        deleteButton.addEventListener("click", function() {
-            if (confirm("Are you sure you want to delete this ticket?")) {
-                tickets = tickets.filter(item => item.id !== ticket.id);
-                saveTickets();
-                displayTickets();
+        deleteButton.addEventListener("click", async () => {
+            if (!confirm("Are you sure you want to delete this ticket?")) {
+                return;
+            }
+
+            try {
+                await deleteDoc(doc(db, "tickets", ticket.id));
+            } catch (error) {
+                alert("Unable to delete ticket: " + error.message);
             }
         });
 
-        card.appendChild(heading);
-        card.appendChild(name);
-        card.appendChild(problem);
-        card.appendChild(priority);
-        card.appendChild(date);
-        card.appendChild(statusLabel);
-        card.appendChild(statusSelect);
-        card.appendChild(deleteButton);
+        card.append(
+            heading,
+            name,
+            problem,
+            priority,
+            date,
+            statusLabel,
+            statusSelect,
+            deleteButton
+        );
 
         ticketList.appendChild(card);
     });
-
-    updateDashboard();
 }
 
-// Update dashboard statistics
+// Dashboard statistics
 function updateDashboard() {
     totalTickets.textContent = tickets.length;
 
     openTickets.textContent =
-        tickets.filter(ticket => ticket.status === "Open").length;
+        tickets.filter(t => t.status === "Open").length;
 
     progressTickets.textContent =
-        tickets.filter(ticket => ticket.status === "In Progress").length;
+        tickets.filter(t => t.status === "In Progress").length;
 
     resolvedTickets.textContent =
-        tickets.filter(ticket => ticket.status === "Resolved").length;
+        tickets.filter(t => t.status === "Resolved").length;
 }
 
-// Search and filter events
+// Search and filters
 searchInput.addEventListener("input", displayTickets);
 statusFilter.addEventListener("change", displayTickets);
 priorityFilter.addEventListener("change", displayTickets);
-
-// Initial display
-displayTickets();
